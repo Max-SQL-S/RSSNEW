@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FeedFold</title>
+<style>
+:root,:root[data-theme=dark]{--bg:#000;--sf:#0e0b14;--tx:#f1eefa;--mu:#9a93ad;--ac:#a855f7;--bd:#271f36;--hl:#1a1226;color-scheme:dark}
+:root[data-theme=light]{--bg:#f6f3fb;--sf:#fff;--tx:#17121f;--mu:#6f6683;--ac:#7c3aed;--bd:#e2daf0;--hl:#efe7fc;color-scheme:light}
+input[type=checkbox]{accent-color:var(--ac);width:16px;height:16px;padding:0}
+input:focus,select:focus{outline:2px solid var(--ac);outline-offset:0}
+button:hover{border-color:var(--ac)}
+.fh span:hover,.fe span:hover{color:var(--ac)}
+.card:hover{border-color:var(--ac)}
+.card a:hover{color:var(--ac)}
+.tabs button.on{background:var(--ac)!important;color:#fff!important;border-color:var(--ac)}
+#msg{color:var(--ac)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:15px system-ui,sans-serif;background:var(--bg);color:var(--tx);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+header{display:flex;gap:8px;padding:10px;border-bottom:1px solid var(--bd);background:var(--sf);align-items:center}
+header input{flex:1;min-width:0}
+input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+#menu{display:none}
+main{flex:1;display:flex;min-height:0}
+aside{width:290px;overflow:auto;border-right:1px solid var(--bd);background:var(--sf);padding:10px}
+section{flex:1;overflow:auto;padding:12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.fold{margin-bottom:10px}
+.fh{display:flex;align-items:center;gap:6px;font-weight:600}
+.fh span,.fe span{flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fe{display:flex;align-items:center;gap:6px;padding:3px 0 3px 22px;color:var(--mu);font-size:13px}
+.fe select{max-width:70px;padding:2px;font-size:11px}
+.x{border:0;background:none;padding:2px 6px;color:var(--mu)}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;gap:12px}
+.card img{width:110px;height:70px;object-fit:cover;border-radius:8px}
+.card a{color:var(--tx);font-weight:600;text-decoration:none}
+.meta{color:var(--mu);font-size:12px;margin-top:4px}
+.small{color:var(--mu);font-size:12px;margin:6px 0}
+#msg{padding:6px 12px;font-size:13px;color:var(--ac)}
+details{margin-top:14px;font-size:13px}details input{width:100%;margin:4px 0}details textarea{width:100%;height:84px;font:12px monospace;margin:4px 0;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px}
+#reader{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);visibility:hidden;transition:transform .28s ease,visibility 0s .28s;padding-top:env(safe-area-inset-top)}
+#reader.open{transform:none;visibility:visible;transition:transform .28s ease,visibility 0s}
+.rh{display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid var(--bd);background:var(--sf)}
+.rh span{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rb{flex:1;overflow:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom));max-width:720px;width:100%;margin:0 auto}
+.rtext{font-size:18px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.rtext a{color:var(--ac)}
+.rmeta{color:var(--mu);font-size:13px;margin-bottom:12px}
+.rmedia{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+.mw{position:relative}
+.mw img,.mw video{width:100%;display:block;border-radius:12px;background:#000;max-height:75vh;object-fit:contain}
+.mw iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;display:block}
+.fs{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:8px;padding:6px 10px}
+#lb{position:fixed;inset:0;z-index:30;background:#000;display:none;align-items:center;justify-content:center}
+#lb.open{display:flex}#lb img,#lb video{max-width:100%;max-height:100%}#lb iframe{width:100%;height:100%;border:0}
+.lbx{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;background:rgba(0,0,0,.7);color:#fff;border:1px solid var(--ac)}
+.card{cursor:pointer}.t{font-weight:600;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.rel{margin-top:28px;padding-top:16px;border-top:1px solid var(--bd)}
+.rel h3{margin:0 0 12px;font-size:16px}
+.relgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:110px;overflow:hidden}
+.tile:hover{border-color:var(--ac)}.tile img{width:100%;height:70px;object-fit:cover;border-radius:6px}
+.tt{font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.tm{margin-top:auto;font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){#menu{display:block}aside{position:fixed;inset:auto auto 0 0;top:calc(52px + env(safe-area-inset-top));z-index:5;width:85%;transform:translateX(-100%);transition:.2s}aside.open{transform:none}}
+</style>
+</head>
+<body>
+<header>
+<button id="menu" onclick="document.querySelector('aside').classList.toggle('open')">☰</button>
+<input id="url" placeholder="Paste an X or YouTube URL (or any RSS link)">
+<select id="fsel"></select>
+<button class="p" onclick="add()">Add</button>
+<button id="th" onclick="toggleTheme()" title="Light / dark mode">☀</button>
+</header>
+<div id="msg"></div>
+<main>
+<aside>
+<div style="display:flex;gap:6px;margin-bottom:10px"><input id="nf" placeholder="New folder" style="flex:1;min-width:0"><button onclick="addFolder()">+</button></div>
+<div id="tree"></div>
+<details><summary>Settings</summary>
+<div class="small">X has no official RSS, so FeedFold uses bridges. List one per line; {user} is replaced with the account name. They are tried top to bottom until one works. You can also paste a ready-made rss.app link as a normal feed.</div>
+<textarea id="xt"></textarea>
+<div class="small">CORS proxy for browsers (ignored inside the Android app).</div>
+<input id="px">
+<button onclick="saveSet()">Save</button>
+</details>
+</aside>
+<section>
+<div class="tabs"><button id="t-all" onclick="setView('all')">Global feed</button><button id="t-sel" onclick="setView('sel')">My feed (ticked)</button><button id="t-x" onclick="openSite('x')">𝕏</button><button id="t-yt" onclick="openSite('yt')">▶ YouTube</button><button onclick="fetched.clear();refresh()" title="Refresh">↻</button></div>
+<div id="sub" class="small"></div>
+<div id="items"></div>
+</section>
+</main>
+<div id="reader"><div class="rh"><button onclick="history.back()" title="Back">←</button><span id="rt"></span><button onclick="openLink(cur.link)" title="Open original">↗</button></div><div id="rb"></div></div>
+<div id="lb"></div>
+<script>
+function applyTheme(t){document.documentElement.setAttribute('data-theme',t);const b=document.getElementById('th');if(b)b.textContent=t==='dark'?'☀':'☾'}
+function toggleTheme(){const t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';try{localStorage.setItem('ff_theme',t)}catch(e){}applyTheme(t)}
+let _t='dark';try{_t=localStorage.getItem('ff_theme')||'dark'}catch(e){}
+applyTheme(_t);
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+let folders=load('ff_folders',[{id:'f0',name:'General'}]);
+let feeds=load('ff_feeds',[]);
+let set=load('ff_set',{xt:'',px:'https://api.allorigins.win/raw?url='});
+if(!set.xt||set.xt.trim()==='https://nitter.net/{user}/rss')set.xt='https://nitter.mie.foundation/{user}/rss';
+if(!set.m2){set.m2=1;if(!set.xt.includes('mizuki.st'))set.xt=set.xt.trim()+'\nhttps://nitter.mizuki.st/{user}/rss'}
+let view='sel',folderView=null;
+let posts=load('ff_posts',{});let fetched=new Set();
+const savePosts=()=>{try{localStorage.setItem('ff_posts',JSON.stringify(posts))}catch(e){}};
+const save=()=>{try{localStorage.setItem('ff_folders',JSON.stringify(folders));localStorage.setItem('ff_feeds',JSON.stringify(feeds));localStorage.setItem('ff_set',JSON.stringify(set))}catch(e){}};
+const msg=t=>$('msg').textContent=t||'';
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function get(url){
+  const C=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.CapacitorHttp;
+  if(C){const r=await C.get({url,responseType:'text',headers:{'User-Agent':'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36'}});return typeof r.data==='string'?r.data:JSON.stringify(r.data)}
+  const px=[set.px,'https://corsproxy.io/?url='].filter(Boolean);let err;
+  for(const q of px){try{const r=await fetch(q+encodeURIComponent(url));if(!r.ok)throw new Error('HTTP '+r.status);return await r.text()}catch(e){err=e}}
+  throw err||new Error('no proxy');
+}
+
+async function convert(raw){
+  let u;try{u=new URL(raw.trim().startsWith('http')?raw.trim():'https://'+raw.trim())}catch(e){throw new Error('Not a valid URL')}
+  const h=u.hostname.replace(/^(www|m|mobile)\./,'');
+  if(h==='youtube.com'||h==='youtu.be'){
+    const yt='https://www.youtube.com/feeds/videos.xml?';
+    if(u.pathname==='/feeds/videos.xml')return{url:u.href,title:'YouTube feed',src:'youtube'};
+    const list=u.searchParams.get('list');
+    if(list&&!u.searchParams.get('v'))return{url:yt+'playlist_id='+list,title:'YouTube playlist',src:'youtube'};
+    if(h==='youtube.com'&&(u.pathname==='/'||/^\/(feed|results|gaming|premium)/.test(u.pathname)))throw new Error('Open a channel or video first');
+    let m=u.pathname.match(/^\/channel\/(UC[\w-]{22})/);
+    if(m)return{url:yt+'channel_id='+m[1],title:'YouTube '+m[1].slice(0,8),src:'youtube'};
+    // @handle, /c/, /user/, or a video link: scrape the page for the channel ID
+    msg('Looking up YouTube channel ID…');
+    const html=await get(h==='youtu.be'?'https://www.youtube.com/watch?v='+u.pathname.slice(1):'https://www.youtube.com'+u.pathname+u.search);
+    m=html.match(/"(?:channelId|externalId)":"(UC[\w-]{22})"/)||html.match(/channel\/(UC[\w-]{22})/);
+    if(!m)throw new Error('Could not find the channel ID on that page');
+    const t=(html.match(/<meta property="og:title" content="([^"]+)"/)||[])[1];
+    return{url:yt+'channel_id='+m[1],title:t?'YT: '+t:'YouTube '+m[1].slice(0,8),src:'youtube'};
+  }
+  if(h==='x.com'||h==='twitter.com'){
+    const user=u.pathname.split('/').filter(Boolean)[0];
+    if(!user||['home','i','search','explore','hashtag','intent','share','settings'].includes(user))throw new Error('Could not find an X username in that URL');
+    const tp=set.xt.split('\n').map(t=>t.trim()).filter(t=>t.includes('{user}'))[0]||'https://nitter.mie.foundation/{user}/rss';
+    return{url:tp.replace('{user}',user),title:'X @'+user,src:'x',user};
+  }
+  return{url:u.href,title:u.hostname,src:'rss'};
+}
+
+async function add(){
+  const v=$('url').value.trim();if(!v)return;
+  try{
+    msg('Converting…');
+    const f=await convert(v);
+    if(feeds.some(x=>x.url===f.url)){msg('Already added');return}
+    const nf={id:'x'+Date.now(),...f,folder:$('fsel').value||folders[0].id,on:true};feeds.push(nf);
+    $('url').value='';save();render();msg('Added '+f.title+' - loading its latest 5 posts...');
+    await refresh();const n=(posts[nf.id]||[]).length;if(n)msg('Added '+f.title+': '+n+' latest posts loaded. RSS: '+f.url);
+  }catch(e){msg('Error: '+e.message)}
+}
+function addFolder(){const n=$('nf').value.trim();if(!n)return;folders.push({id:'f'+Date.now(),name:n});$('nf').value='';save();render()}
+function delFeed(id){delete posts[id];savePosts();feeds=feeds.filter(f=>f.id!==id);save();render();show()}
+function delFolder(id){if(folders.length<2)return;const to=folders.find(f=>f.id!==id).id;feeds.forEach(f=>{if(f.folder===id)f.folder=to});folders=folders.filter(f=>f.id!==id);if(folderView===id)folderView=null;save();render();show()}
+function tick(id,on){const f=feeds.find(x=>x.id===id);f.on=on;save();render();show()}
+function tickFolder(id,on){feeds.forEach(f=>{if(f.folder===id)f.on=on});save();render();show()}
+function move(id,fo){feeds.find(x=>x.id===id).folder=fo;save();render()}
+function setView(v){view=v;folderView=null;render();show()}
+function openFolder(id){folderView=id;view='all';render();show()}
+function copyLink(id){const f=feeds.find(x=>x.id===id);try{navigator.clipboard.writeText(f.url);msg('Copied: '+f.url)}catch(e){prompt('RSS link',f.url)}}
+function saveSet(){set.xt=$('xt').value||set.xt;set.px=$('px').value;save();msg('Settings saved')}
+
+function render(){
+  $('t-all').className=view==='all'&&!folderView?'on':'';$('t-sel').className=view==='sel'?'on':'';
+  $('fsel').innerHTML=folders.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('');
+  $('xt').value=set.xt;$('px').value=set.px;
+  $('tree').innerHTML=folders.map(fo=>{
+    const fs=feeds.filter(f=>f.folder===fo.id),n=fs.filter(f=>f.on).length;
+    return `<div class="fold"><div class="fh"><input type="checkbox" ${n&&n===fs.length?'checked':''} ${fs.length?'':'disabled'} onchange="tickFolder('${fo.id}',this.checked)" ${n&&n<fs.length?'data-ind=1':''}>
+    <span onclick="openFolder('${fo.id}')">📁 ${esc(fo.name)} <small style="color:var(--mu)">${n}/${fs.length}</small></span><button class="x" onclick="delFolder('${fo.id}')">✕</button></div>
+    ${fs.map(f=>`<div class="fe"><input type="checkbox" ${f.on?'checked':''} onchange="tick('${f.id}',this.checked)"><span title="${esc(f.url)}" onclick="copyLink('${f.id}')">${esc(f.title)}</span>
+    <select onchange="move('${f.id}',this.value)">${folders.map(o=>`<option value="${o.id}" ${o.id===f.folder?'selected':''}>${esc(o.name.slice(0,8))}</option>`).join('')}</select>
+    <button class="x" onclick="delFeed('${f.id}')">✕</button></div>`).join('')}</div>`}).join('');
+  document.querySelectorAll('[data-ind]').forEach(c=>c.indeterminate=true);
+}
+
+function extract(n,f){
+  const g=t=>{const e=n.getElementsByTagName(t)[0];return e?e.textContent:''};
+  const html=g('content:encoded')||g('description')||g('content')||g('summary')||g('media:description')||'';
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const media=[],seen=new Set();
+  const add=(t,s,p)=>{if(!s)return;try{s=new URL(s,f.url).href;if(p)p=new URL(p,f.url).href}catch(e){return}
+    if(seen.has(s))return;seen.add(s);media.push({t,s,p:p||''})};
+  doc.querySelectorAll('img').forEach(e=>add('img',e.getAttribute('src')));
+  doc.querySelectorAll('video').forEach(e=>{const so=e.querySelector('source');add('vid',e.getAttribute('src')||(so&&so.getAttribute('src')),e.getAttribute('poster'))});
+  [...n.getElementsByTagName('enclosure'),...n.getElementsByTagName('media:content')].forEach(e=>{
+    const u=e.getAttribute('url'),ty=(e.getAttribute('type')||'')+(e.getAttribute('medium')||'');if(!u)return;
+    if(/video/.test(ty)||/\.(mp4|webm)(\?|$)/.test(u))add('vid',u);
+    else if(/image/.test(ty)||/\.(jpe?g|png|gif|webp)(\?|$)/.test(u))add('img',u)});
+  doc.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
+  doc.querySelectorAll('p,div').forEach(p=>p.append('\n'));
+  const text=((doc.body&&doc.body.textContent)||'').replace(/\n{3,}/g,'\n\n').trim().slice(0,3000);
+  return{text,media,yt:g('yt:videoId')};
+}
+function parse(xml,f){
+  const d=new DOMParser().parseFromString(xml,'text/xml');
+  const out=[];
+  const nodes=[...d.getElementsByTagName('item'),...d.getElementsByTagName('entry')];
+  const tx=(n,t)=>{const e=n.getElementsByTagName(t)[0];return e?e.textContent.trim():''};
+  nodes.slice(0,25).forEach(n=>{
+    const l=n.getElementsByTagName('link')[0];
+    let link=l?(l.getAttribute('href')||l.textContent.trim()):'';
+    if(f.src==='x')link=link.replace(/https?:\/\/[^/]+\//,'https://x.com/').replace(/#m$/,'');
+    const th=n.getElementsByTagName('media:thumbnail')[0];
+    const date=new Date(tx(n,'pubDate')||tx(n,'published')||tx(n,'updated')||tx(n,'dc:date'));
+    const ex=extract(n,f);
+    out.push({title:tx(n,'title')||'(untitled)',link,date:isNaN(date)?new Date(0):date,img:th?th.getAttribute('url'):((ex.media.find(m=>m.t==='img')||{}).s||''),feed:f.title,text:ex.text,media:ex.media,yt:ex.yt,author:tx(n,'dc:creator')});
+  });
+  const t=d.getElementsByTagName('title')[0];
+  return{items:out,title:t?t.textContent.trim():''};
+}
+
+async function fetchFeed(f){
+  const user=f.user||((f.title||'').match(/^X @(.+)$/)||[])[1];
+  if(f.src!=='x'||!user)return get(f.url);
+  f.user=user;
+  const tps=set.xt.split('\n').map(t=>t.trim()).filter(t=>t.includes('{user}')).map(t=>t.replace('{user}',user));
+  let err;
+  for(const u of [...new Set([f.url,...tps])]){
+    try{const x=await get(u);if(/<(rss|feed)[\s>]/.test(x)){if(f.url!==u){f.url=u;save()}return x}err=new Error('bridge returned no feed')}catch(e){err=e}
+  }
+  throw new Error((err&&err.message||'failed')+' - all X bridges failed. Add a working one in Settings, or paste an rss.app link');
+}
+async function refresh(){
+  const todo=feeds.filter(f=>!fetched.has(f.id));
+  todo.forEach(f=>fetched.add(f.id));
+  await Promise.all(todo.map(async f=>{
+    try{
+      const all=parse(await fetchFeed(f),f).items.map(i=>({...i,date:i.date.getTime()}));
+      const byLink=new Map(all.map(i=>[i.link,i]));const old=(posts[f.id]||[]).map(i=>i.text===undefined&&byLink.has(i.link)?byLink.get(i.link):i);let add;
+      if(!old.length)add=all.sort((a,b)=>b.date-a.date).slice(0,5);   // first time: the latest 5 posts
+      else{const have=new Set(old.map(i=>i.link)),newest=Math.max(...old.map(i=>i.date));
+        add=all.filter(i=>!have.has(i.link)&&(!i.date||i.date>newest));}  // afterwards: only newer posts
+      posts[f.id]=[...add,...old].sort((a,b)=>b.date-a.date).slice(0,100);
+      savePosts();
+    }catch(e){msg('Failed: '+f.title+' ('+e.message+')')}
+    show();
+  }));
+  show();
+}
+function show(){
+  let list=feeds;
+  if(folderView)list=list.filter(f=>f.folder===folderView);
+  else if(view==='sel')list=list.filter(f=>f.on);
+  const need=list.some(f=>!fetched.has(f.id));
+  const items=list.flatMap(f=>posts[f.id]||[]).map(i=>({...i,date:new Date(i.date)})).sort((a,b)=>b.date-a.date).slice(0,150);
+  $('sub').textContent=(folderView?'Folder: '+folders.find(f=>f.id===folderView).name:view==='all'?'All feeds':'Ticked feeds only')+' · '+list.length+' sources · '+items.length+' items'+(need?' · loading…':'');
+  shown=items;
+  $('items').innerHTML=items.map((i,k)=>`<div class="card" onclick="openPost(${k})">${i.img?`<img src="${esc(i.img)}" loading="lazy" alt="">`:''}<div><div class="t">${esc(i.title)}</div><div class="meta">${esc(i.feed)} · ${i.date.getTime()?i.date.toLocaleString():''}</div></div></div>`).join('')||'<div class="small">No items yet. Paste an X or YouTube URL above to begin.</div>';
+  if(need)refresh();
+}
+/* ---- In-app post reader ---- */
+let shown=[],cur=null,rOpen=false,lbOpen=false,rStack=[],relToken=0;
+const mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function openPost(k){const i=shown[k];if(!i)return;rStack=[i];renderPost(i);$('reader').classList.add('open');rOpen=true;history.pushState({r:1},'')}
+function openRelated(i){rStack.push(i);renderPost(i);history.pushState({r:1},'')}
+function renderPost(i){
+  cur=i;
+  $('rt').textContent=i.feed;
+  const b=$('rb');b.textContent='';
+  b.append(mk('div','rmeta',i.date.getTime()?i.date.toLocaleString():''));
+  const t=mk('div','rtext');
+  t.innerHTML=esc(i.text||i.title||'').replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" onclick="return openLink(this.href)">$1</a>');
+  b.append(t);
+  const med=mk('div','rmedia');
+  const wrap=(el,kind,src,poster)=>{const w=mk('div','mw');w.append(el);const f=mk('button','fs','⛶');f.title='Fullscreen';f.onclick=e=>{e.stopPropagation();openLb(kind,src,poster)};w.append(f);return w};
+  let media=i.media||[];
+  if(!media.length&&!i.yt&&i.img)media=[{t:'img',s:i.img}];
+  media.forEach(x=>{
+    if(x.t==='img'){const im=mk('img');im.src=x.s;im.loading='lazy';im.onclick=()=>openLb('img',x.s);med.append(wrap(im,'img',x.s))}
+    else{const v=mk('video');v.src=x.s;v.controls=true;v.playsInline=true;v.preload='metadata';if(x.p)v.poster=x.p;med.append(wrap(v,'vid',x.s,x.p))}
+  });
+  if(i.yt&&/^[\w-]{6,}$/.test(i.yt)){
+    const u='https://www.youtube-nocookie.com/embed/'+i.yt+'?playsinline=1&rel=0';
+    const f=mk('iframe');f.src=u;f.allowFullscreen=true;f.setAttribute('allow','fullscreen; picture-in-picture; autoplay');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
+    med.append(wrap(f,'yt',u));
+    const w=mk('button','p','Watch on YouTube');w.onclick=()=>openLink(i.link);med.append(w);
+  }
+  if(med.children.length)b.append(med);
+  b.scrollTop=0;relInit(b,i);
+}
+function closeReader(){
+  $('reader').classList.remove('open');rOpen=false;rStack=[];relToken++;
+  setTimeout(()=>{if(!rOpen)$('rb').textContent=''},320);  // stops any playing video/iframe
+}
+function openLb(kind,src,poster){
+  const lb=$('lb');lb.textContent='';let el;
+  if(kind==='img'){el=mk('img');el.src=src;el.onclick=()=>history.back()}
+  else if(kind==='vid'){el=mk('video');el.src=src;el.controls=true;el.autoplay=true;el.playsInline=true;if(poster)el.poster=poster}
+  else{el=mk('iframe');el.src=src;el.allowFullscreen=true;el.setAttribute('allow','fullscreen; picture-in-picture; autoplay');el.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}
+  const x=mk('button','lbx','✕');x.onclick=()=>history.back();
+  lb.append(el,x);lb.classList.add('open');lbOpen=true;history.pushState({lb:1},'');
+}
+function closeLb(){$('lb').classList.remove('open');$('lb').textContent='';lbOpen=false}
+addEventListener('popstate',()=>{if(lbOpen)closeLb();else if(rOpen){if(rStack.length>1){rStack.pop();renderPost(rStack[rStack.length-1])}else closeReader()}});
+/* ---- You may also like ---- */
+const STOP=new Set('the and but for with from this that these those you your our their they them have has had will would can could should just about into over out not yes does did been were was are its than then there here what when who how why which also more most very really get got like via amp http https www com new now all any some see out too off per let lets make made much many only other such take than'.split(' '));
+function keywords(i){
+  const raw=(i.text||i.title||'').replace(/https?:\/\/\S+/g,' ').replace(/@\w+/g,' ');
+  const tags=[...raw.matchAll(/#(\w{3,})/g)].map(m=>m[1]);
+  const phrases=[...raw.matchAll(/\b([A-Z][\w'-]+(?:\s+[A-Z][\w'-]+){1,4})\b/g)].map(m=>{const w=m[1].split(/\s+/);while(w.length&&STOP.has(w[0].toLowerCase()))w.shift();return w.join(' ')}).filter(p=>p.length>3);
+  const cnt={};
+  (raw.toLowerCase().replace(/#/g,' ').match(/[a-z0-9][a-z0-9'-]{3,}/g)||[]).forEach(w=>{if(!STOP.has(w))cnt[w]=(cnt[w]||0)+1});
+  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]||b[0].length-a[0].length).map(e=>e[0]);
+  return{tags,phrases,top};
+}
+function localRelated(i,kw){
+  const words=[...new Set([...kw.tags.map(x=>x.toLowerCase()),...kw.top.slice(0,8),...kw.phrases.flatMap(p=>p.toLowerCase().split(/\s+/))])].filter(w=>w.length>3&&!STOP.has(w));
+  if(!words.length)return[];
+  const need=words.length<=2?1:2;
+  return Object.values(posts).flat().filter(p=>p.link!==i.link).map(p=>{
+    const t=((p.text||'')+' '+(p.title||'')).toLowerCase();
+    return{p,s:words.filter(w=>t.includes(w)).length}
+  }).filter(x=>x.s>=need).sort((a,b)=>b.s-a.s||b.p.date-a.p.date).slice(0,4).map(x=>({...x.p,date:new Date(x.p.date)}));
+}
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
+async function searchX(q){
+  const bases=[...new Set(set.xt.split('\n').map(t=>t.trim()).filter(t=>t.includes('{user}')).map(t=>{try{return new URL(t.replace('{user}','x')).origin}catch(e){return null}}).filter(Boolean))];
+  for(const b of bases){
+    try{
+      const x=await withTimeout(get(b+'/search/rss?f=tweets&q='+encodeURIComponent(q)),9000);
+      if(!/<(rss|feed)[\s>]/.test(x))continue;
+      return parse(x,{src:'x',title:'X',url:b+'/search/rss'}).items;
+    }catch(e){}
+  }
+  return null;   // every bridge failed
+}
+async function searchRelated(i,kw){
+  const me=((i.feed||'').match(/@(\w+)/)||[])[1];
+  const terms=[...new Set(kw.phrases)].slice(0,2).map(x=>'"'+x+'"');
+  if(kw.tags[0])terms.push('#'+kw.tags[0]);
+  const norm=t=>t.toLowerCase().replace(/["#]/g,'');
+  kw.top.forEach(w=>{if(terms.length<2&&!terms.some(o=>norm(o).includes(w)))terms.push(w)});
+  const qs=[terms.slice(0,2),terms.slice(0,1),terms.slice(1,2)].map(a=>a.join(' ')).filter((q,k,a)=>q&&a.indexOf(q)===k);
+  const found=new Map();
+  for(const q of qs){
+    const r=await searchX(q);
+    if(r===null)break;
+    r.forEach(it=>{
+      const au=(it.author||'').replace('@','').toLowerCase();
+      if(it.link!==i.link&&!(me&&au===me.toLowerCase())&&!found.has(it.link)){it.feed=it.author||'X';found.set(it.link,it)}
+    });
+    if(found.size>=6)break;
+  }
+  return[...found.values()].slice(0,6);
+}
+function tile(x){
+  const t=mk('div','tile');
+  if(x.img){const im=mk('img');im.src=x.img;im.loading='lazy';im.alt='';t.append(im)}
+  t.append(mk('div','tt',x.title||x.text||''));
+  t.append(mk('div','tm',(x.author||x.feed||'')+(x.date&&x.date.getTime&&x.date.getTime()?' · '+x.date.toLocaleDateString():'')));
+  t.onclick=()=>openRelated(x);
+  return t;
+}
+function relInit(b,i){
+  const sec=mk('div','rel');sec.append(mk('h3',null,'You may also like'));
+  const grid=mk('div','relgrid');sec.append(grid);b.append(sec);
+  const token=++relToken,kw=keywords(i);
+  let live=[],done=false;const local=localRelated(i,kw);
+  const draw=()=>{
+    grid.textContent='';
+    const seen=new Set([i.link]),list=[];
+    [...live,...local].forEach(x=>{if(!seen.has(x.link)&&list.length<8){seen.add(x.link);list.push(x)}});
+    list.forEach(x=>grid.append(tile(x)));
+    const note=!done?(list.length?'Looking for more…':'Finding related posts…'):(list.length?'':'No related posts found yet.');
+    if(note){const n=mk('div','small',note);n.style.gridColumn='1/-1';grid.append(n)}
+  };
+  draw();
+  searchRelated(i,kw).then(r=>{if(token===relToken){live=r;done=true;draw()}}).catch(()=>{if(token===relToken){done=true;draw()}});
+}
+/* ---- Built-in X / YouTube browser with "Add to feed?" ---- */
+function injected(){
+  if(window.__ff)return;window.__ff=1;
+  var CSS='button{font:600 14px system-ui,sans-serif;border:0;border-radius:999px;padding:11px 16px;cursor:pointer}.m{background:#a855f7;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.6)}.box{font:600 14px system-ui,sans-serif;background:#0e0b14;color:#f1eefa;border:1px solid #a855f7;border-radius:14px;padding:12px;max-width:250px;box-shadow:0 4px 20px rgba(0,0,0,.7)}.u{font-weight:400;font-size:12px;color:#9a93ad;word-break:break-all;margin-top:4px}.row{display:flex;gap:8px;margin-top:10px}.row button{flex:1}.y{background:#a855f7;color:#fff}.n{background:#271f36;color:#f1eefa}';
+  var host=document.createElement('div');
+  host.style.cssText='position:fixed;right:12px;bottom:96px;z-index:2147483647;';
+  var root=host.attachShadow({mode:'open'});
+  try{var sh=new CSSStyleSheet();sh.replaceSync(CSS);root.adoptedStyleSheets=[sh]}catch(e){var st=document.createElement('style');st.textContent=CSS;root.appendChild(st)}
+  var box=document.createElement('div');root.appendChild(box);
+  function el(t,c,x,p){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;if(p)p.appendChild(e);return e}
+  function show(state,text){
+    while(box.firstChild)box.removeChild(box.firstChild);
+    if(state==='btn'){var a=el('button','m','Add to feed?',box);a.onclick=function(){show('ask')}}
+    else if(state==='ask'){
+      var b=el('div','box','Add this page to your feed?',box);
+      el('div','u',location.href.slice(0,80),b);
+      var r=el('div','row',null,b);
+      var y=el('button','y','Yes',r),n=el('button','n','No',r);
+      n.onclick=function(){show('btn')};
+      y.onclick=function(){
+        var m=JSON.stringify({action:'add',url:location.href});
+        if(window.cordova_iab&&cordova_iab.postMessage)cordova_iab.postMessage(m);
+        else if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.cordova_iab)webkit.messageHandlers.cordova_iab.postMessage(m);
+        show('msg','Adding…');setTimeout(function(){show('btn')},8000);
+      };
+    } else el('div','box',text,box);
+  }
+  window.__ffToast=function(t){show('msg',t);setTimeout(function(){show('btn')},3500)};
+  document.addEventListener('keydown',function(e){if(e.altKey&&e.code==='KeyA'){e.preventDefault();show('ask')}},true);
+  show('btn');
+  document.documentElement.appendChild(host);
+}
+let iab=null;
+const hasIAB=()=>window.cordova&&window.cordova.InAppBrowser;
+function setSite(s){$('t-x').classList.toggle('on',s==='x');$('t-yt').classList.toggle('on',s==='yt')}
+function openSite(s){openUrl(s==='x'?'https://x.com/home':'https://m.youtube.com/',s)}
+function openLink(url){if(!hasIAB())return true;openUrl(url,'');return false}
+function openUrl(url,s){
+  if(!hasIAB()){window.open(url,'_blank');msg('In-app windows only work inside the Android app.');return}
+  if(iab){try{iab.close()}catch(e){}}
+  const b=cordova.InAppBrowser.open(url,'_blank','location=yes,zoom=no,hidenavigationbuttons=no,toolbarcolor=#000000,navigationbuttoncolor=#a855f7,closebuttoncolor=#a855f7');
+  iab=b;setSite(s||'');
+  b.addEventListener('loadstop',()=>{if(/(^|\.)(x|twitter|youtube)\.com\//.test(url)||/^https?:\/\/youtu\.be\//.test(url)||s)b.executeScript({code:'('+injected.toString()+')()'})});
+  b.addEventListener('message',onIabMsg);
+  b.addEventListener('exit',()=>{if(iab===b){iab=null;setSite('')}});
+}
+async function onIabMsg(e){
+  let d=e&&e.data;
+  try{if(typeof d==='string')d=JSON.parse(d);if(d&&typeof d.data==='string')d=JSON.parse(d.data)}catch(_){return}
+  if(!d||d.action!=='add')return;
+  const say=t=>{try{iab&&iab.executeScript({code:'window.__ffToast&&window.__ffToast('+JSON.stringify(t)+')'})}catch(_){}};
+  try{
+    const f=await convert(d.url);
+    if(feeds.some(x=>x.url===f.url)){say('Already in your feed');return}
+    const nf={id:'x'+Date.now(),...f,folder:$('fsel').value||folders[0].id,on:true};feeds.push(nf);
+    save();render();say('Added '+f.title+' - loading latest 5 posts...');
+    await refresh();const n=(posts[nf.id]||[]).length;
+    say(n?'Added '+f.title+' ✓ ('+n+' latest posts loaded)':'Added '+f.title+', but no posts could be loaded');
+  }catch(err){say('Could not add: '+err.message)}
+}
+render();show();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "appId": "com.example.feedfold",
+  "appName": "FeedFold",
+  "webDir": "www",
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}

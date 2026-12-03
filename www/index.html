@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FeedFold</title>
+<style>
+:root,:root[data-theme=dark]{--bg:#000;--sf:#0e0b14;--tx:#f1eefa;--mu:#9a93ad;--ac:#a855f7;--bd:#271f36;--hl:#1a1226;color-scheme:dark}
+:root[data-theme=light]{--bg:#f6f3fb;--sf:#fff;--tx:#17121f;--mu:#6f6683;--ac:#7c3aed;--bd:#e2daf0;--hl:#efe7fc;color-scheme:light}
+input[type=checkbox]{accent-color:var(--ac);width:16px;height:16px;padding:0}
+input:focus,select:focus{outline:2px solid var(--ac);outline-offset:0}
+button:hover{border-color:var(--ac)}
+.fh span:hover,.fe span:hover{color:var(--ac)}
+.card:hover{border-color:var(--ac)}
+.card a:hover{color:var(--ac)}
+.tabs button.on{background:var(--ac)!important;color:#fff!important;border-color:var(--ac)}
+#msg{color:var(--ac)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:15px system-ui,sans-serif;background:var(--bg);color:var(--tx);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+header{display:flex;gap:8px;padding:10px;border-bottom:1px solid var(--bd);background:var(--sf);align-items:center}
+header input{flex:1;min-width:0}
+input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+#menu{display:none}
+main{flex:1;display:flex;min-height:0}
+aside{width:290px;overflow:auto;border-right:1px solid var(--bd);background:var(--sf);padding:10px}
+section{flex:1;overflow:auto;padding:12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.fold{margin-bottom:10px}
+.fh{display:flex;align-items:center;gap:6px;font-weight:600}
+.fh span,.fe span{flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fe{display:flex;align-items:center;gap:6px;padding:3px 0 3px 22px;color:var(--mu);font-size:13px}
+.fe select{max-width:70px;padding:2px;font-size:11px}
+.x{border:0;background:none;padding:2px 6px;color:var(--mu)}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;gap:12px}
+.card img{width:110px;height:70px;object-fit:cover;border-radius:8px}
+.card a{color:var(--tx);font-weight:600;text-decoration:none}
+.meta{color:var(--mu);font-size:12px;margin-top:4px}
+.small{color:var(--mu);font-size:12px;margin:6px 0}
+#msg{padding:6px 12px;font-size:13px;color:var(--ac)}
+details{margin-top:14px;font-size:13px}details input{width:100%;margin:4px 0}
+@media(max-width:700px){#menu{display:block}aside{position:fixed;inset:auto auto 0 0;top:calc(52px + env(safe-area-inset-top));z-index:5;width:85%;transform:translateX(-100%);transition:.2s}aside.open{transform:none}}
+</style>
+</head>
+<body>
+<header>
+<button id="menu" onclick="document.querySelector('aside').classList.toggle('open')">☰</button>
+<input id="url" placeholder="Paste an X or YouTube URL (or any RSS link)">
+<select id="fsel"></select>
+<button class="p" onclick="add()">Add</button>
+<button id="th" onclick="toggleTheme()" title="Light / dark mode">☀</button>
+</header>
+<div id="msg"></div>
+<main>
+<aside>
+<div style="display:flex;gap:6px;margin-bottom:10px"><input id="nf" placeholder="New folder" style="flex:1;min-width:0"><button onclick="addFolder()">+</button></div>
+<div id="tree"></div>
+<details><summary>Settings</summary>
+<div class="small">X feed template ({user} is replaced). X has no official RSS, so this uses a Nitter/RSSHub-style bridge.</div>
+<input id="xt">
+<div class="small">CORS proxy for browsers (ignored inside the Android app).</div>
+<input id="px">
+<button onclick="saveSet()">Save</button>
+</details>
+</aside>
+<section>
+<div class="tabs"><button id="t-all" onclick="setView('all')">Global feed</button><button id="t-sel" onclick="setView('sel')">My feed (ticked)</button></div>
+<div id="sub" class="small"></div>
+<div id="items"></div>
+</section>
+</main>
+<script>
+function applyTheme(t){document.documentElement.setAttribute('data-theme',t);const b=document.getElementById('th');if(b)b.textContent=t==='dark'?'☀':'☾'}
+function toggleTheme(){const t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';try{localStorage.setItem('ff_theme',t)}catch(e){}applyTheme(t)}
+let _t='dark';try{_t=localStorage.getItem('ff_theme')||'dark'}catch(e){}
+applyTheme(_t);
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+let folders=load('ff_folders',[{id:'f0',name:'General'}]);
+let feeds=load('ff_feeds',[]);
+let set=load('ff_set',{xt:'https://nitter.net/{user}/rss',px:'https://api.allorigins.win/raw?url='});
+let view='sel',folderView=null,cache={};
+const save=()=>{try{localStorage.setItem('ff_folders',JSON.stringify(folders));localStorage.setItem('ff_feeds',JSON.stringify(feeds));localStorage.setItem('ff_set',JSON.stringify(set))}catch(e){}};
+const msg=t=>$('msg').textContent=t||'';
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function get(url){
+  const C=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.CapacitorHttp;
+  if(C){const r=await C.get({url,responseType:'text'});return typeof r.data==='string'?r.data:JSON.stringify(r.data)}
+  const r=await fetch(set.px?set.px+encodeURIComponent(url):url);
+  if(!r.ok)throw new Error('HTTP '+r.status);return r.text();
+}
+
+async function convert(raw){
+  let u;try{u=new URL(raw.trim().startsWith('http')?raw.trim():'https://'+raw.trim())}catch(e){throw new Error('Not a valid URL')}
+  const h=u.hostname.replace(/^(www|m|mobile)\./,'');
+  if(h==='youtube.com'||h==='youtu.be'){
+    const yt='https://www.youtube.com/feeds/videos.xml?';
+    if(u.pathname==='/feeds/videos.xml')return{url:u.href,title:'YouTube feed',src:'youtube'};
+    const list=u.searchParams.get('list');
+    if(list&&!u.searchParams.get('v'))return{url:yt+'playlist_id='+list,title:'YouTube playlist',src:'youtube'};
+    let m=u.pathname.match(/^\/channel\/(UC[\w-]{22})/);
+    if(m)return{url:yt+'channel_id='+m[1],title:'YouTube '+m[1].slice(0,8),src:'youtube'};
+    // @handle, /c/, /user/, or a video link: scrape the page for the channel ID
+    msg('Looking up YouTube channel ID…');
+    const html=await get(u.href);
+    m=html.match(/"(?:channelId|externalId)":"(UC[\w-]{22})"/)||html.match(/channel\/(UC[\w-]{22})/);
+    if(!m)throw new Error('Could not find the channel ID on that page');
+    const t=(html.match(/<meta property="og:title" content="([^"]+)"/)||[])[1];
+    return{url:yt+'channel_id='+m[1],title:t?'YT: '+t:'YouTube '+m[1].slice(0,8),src:'youtube'};
+  }
+  if(h==='x.com'||h==='twitter.com'){
+    const user=u.pathname.split('/').filter(Boolean)[0];
+    if(!user||['home','i','search','explore','hashtag','intent','share','settings'].includes(user))throw new Error('Could not find an X username in that URL');
+    return{url:set.xt.replace('{user}',user),title:'X @'+user,src:'x'};
+  }
+  return{url:u.href,title:u.hostname,src:'rss'};
+}
+
+async function add(){
+  const v=$('url').value.trim();if(!v)return;
+  try{
+    msg('Converting…');
+    const f=await convert(v);
+    if(feeds.some(x=>x.url===f.url)){msg('Already added');return}
+    feeds.push({id:'x'+Date.now(),...f,folder:$('fsel').value||folders[0].id,on:true});
+    $('url').value='';save();render();msg('Added. RSS link: '+f.url);refresh();
+  }catch(e){msg('Error: '+e.message)}
+}
+function addFolder(){const n=$('nf').value.trim();if(!n)return;folders.push({id:'f'+Date.now(),name:n});$('nf').value='';save();render()}
+function delFeed(id){feeds=feeds.filter(f=>f.id!==id);save();render();show()}
+function delFolder(id){if(folders.length<2)return;const to=folders.find(f=>f.id!==id).id;feeds.forEach(f=>{if(f.folder===id)f.folder=to});folders=folders.filter(f=>f.id!==id);if(folderView===id)folderView=null;save();render();show()}
+function tick(id,on){const f=feeds.find(x=>x.id===id);f.on=on;save();render();show()}
+function tickFolder(id,on){feeds.forEach(f=>{if(f.folder===id)f.on=on});save();render();show()}
+function move(id,fo){feeds.find(x=>x.id===id).folder=fo;save();render()}
+function setView(v){view=v;folderView=null;render();show()}
+function openFolder(id){folderView=id;view='all';render();show()}
+function copyLink(id){const f=feeds.find(x=>x.id===id);try{navigator.clipboard.writeText(f.url);msg('Copied: '+f.url)}catch(e){prompt('RSS link',f.url)}}
+function saveSet(){set.xt=$('xt').value||set.xt;set.px=$('px').value;save();msg('Settings saved')}
+
+function render(){
+  $('t-all').className=view==='all'&&!folderView?'on':'';$('t-sel').className=view==='sel'?'on':'';
+  $('fsel').innerHTML=folders.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('');
+  $('xt').value=set.xt;$('px').value=set.px;
+  $('tree').innerHTML=folders.map(fo=>{
+    const fs=feeds.filter(f=>f.folder===fo.id),n=fs.filter(f=>f.on).length;
+    return `<div class="fold"><div class="fh"><input type="checkbox" ${n&&n===fs.length?'checked':''} ${fs.length?'':'disabled'} onchange="tickFolder('${fo.id}',this.checked)" ${n&&n<fs.length?'data-ind=1':''}>
+    <span onclick="openFolder('${fo.id}')">📁 ${esc(fo.name)} <small style="color:var(--mu)">${n}/${fs.length}</small></span><button class="x" onclick="delFolder('${fo.id}')">✕</button></div>
+    ${fs.map(f=>`<div class="fe"><input type="checkbox" ${f.on?'checked':''} onchange="tick('${f.id}',this.checked)"><span title="${esc(f.url)}" onclick="copyLink('${f.id}')">${esc(f.title)}</span>
+    <select onchange="move('${f.id}',this.value)">${folders.map(o=>`<option value="${o.id}" ${o.id===f.folder?'selected':''}>${esc(o.name.slice(0,8))}</option>`).join('')}</select>
+    <button class="x" onclick="delFeed('${f.id}')">✕</button></div>`).join('')}</div>`}).join('');
+  document.querySelectorAll('[data-ind]').forEach(c=>c.indeterminate=true);
+}
+
+function parse(xml,f){
+  const d=new DOMParser().parseFromString(xml,'text/xml');
+  const out=[];
+  const nodes=[...d.getElementsByTagName('item'),...d.getElementsByTagName('entry')];
+  const tx=(n,t)=>{const e=n.getElementsByTagName(t)[0];return e?e.textContent.trim():''};
+  nodes.slice(0,25).forEach(n=>{
+    const l=n.getElementsByTagName('link')[0];
+    let link=l?(l.getAttribute('href')||l.textContent.trim()):'';
+    if(f.src==='x')link=link.replace(/https?:\/\/[^/]+\//,'https://x.com/').replace(/#m$/,'');
+    const th=n.getElementsByTagName('media:thumbnail')[0];
+    const date=new Date(tx(n,'pubDate')||tx(n,'published')||tx(n,'updated')||tx(n,'dc:date'));
+    out.push({title:tx(n,'title')||'(untitled)',link,date:isNaN(date)?new Date(0):date,img:th?th.getAttribute('url'):'',feed:f.title});
+  });
+  const t=d.getElementsByTagName('title')[0];
+  return{items:out,title:t?t.textContent.trim():''};
+}
+
+async function refresh(){
+  const list=feeds.filter(f=>view==='all'||f.on);
+  await Promise.all(list.map(async f=>{
+    if(cache[f.id])return;
+    try{cache[f.id]=parse(await get(f.url),f).items}catch(e){cache[f.id]=[];msg('Failed: '+f.title+' ('+e.message+')')}
+  }));
+  show();
+}
+function show(){
+  let list=feeds;
+  if(folderView)list=list.filter(f=>f.folder===folderView);
+  else if(view==='sel')list=list.filter(f=>f.on);
+  const need=list.some(f=>!cache[f.id]);
+  const items=list.flatMap(f=>cache[f.id]||[]).sort((a,b)=>b.date-a.date).slice(0,150);
+  $('sub').textContent=(folderView?'Folder: '+folders.find(f=>f.id===folderView).name:view==='all'?'All feeds':'Ticked feeds only')+' · '+list.length+' sources · '+items.length+' items'+(need?' · loading…':'');
+  $('items').innerHTML=items.map(i=>`<div class="card">${i.img?`<img src="${esc(i.img)}" loading="lazy" alt="">`:''}<div><a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.title)}</a><div class="meta">${esc(i.feed)} · ${i.date.getTime()?i.date.toLocaleString():''}</div></div></div>`).join('')||'<div class="small">No items yet. Paste an X or YouTube URL above to begin.</div>';
+  if(need)refresh();
+}
+render();show();
+</script>
+</body>
+</html>
